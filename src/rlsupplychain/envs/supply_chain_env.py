@@ -53,10 +53,14 @@ class SupplyChainEnv(gym.Env):
         self.capacity = capacity
         self.lost_sales = lost_sales
         self.cost = cost
-        self.demand = DemandProcess(seed=seed, **(demand_cfg or {}))
+        demand_cfg = demand_cfg or {}
+        self.demand = DemandProcess(seed=seed, **demand_cfg)
 
         # State: [on_hand, backlog, pipeline_regular[L], pipeline_expedite[E]]
-        obs_high = np.array([capacity, capacity, *([max_order]*lead_time_regular), *([max_expedite]*max(1, lead_time_expedite))], dtype=np.float32)
+        # Backlog is cumulative and can exceed capacity, so bound it by the
+        # worst-case demand over the horizon instead of the inventory capacity.
+        backlog_bound = float(max(capacity, horizon * int(demand_cfg.get("clip_high", 200))))
+        obs_high = np.array([capacity, backlog_bound, *([max_order]*lead_time_regular), *([max_expedite]*max(1, lead_time_expedite))], dtype=np.float32)
         self.observation_space = spaces.Box(low=0.0, high=obs_high, dtype=np.float32)
 
         # Action: [order_regular, order_expedite]

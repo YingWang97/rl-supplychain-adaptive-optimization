@@ -11,7 +11,7 @@ except Exception:  # fallback if gymnasium is missing at runtime
     gym = _Dummy()
     spaces = _Dummy()
 
-from .sim.demand import DemandProcess
+from ..sim.demand import DemandProcess
 
 @dataclass
 class CostParams:

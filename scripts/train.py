@@ -52,9 +52,30 @@ def run_ppo(args):
         obs_buf.append(o); act_buf.append(a); rew_buf.append(r); logp_buf.append([logp])
         o = n; ep_ret += r; ep_len += 1
         if term or trunc:
-            # GAE-lambda returns (simple baseline v=0 for brevity)
-            adv = np.array(rew_buf, dtype=np.float32)
-            ret = adv.copy()
+            # GAE-lambda returns using the critic as the value baseline.
+            with torch.no_grad():
+                values = np.array([
+                    float(agent.critic(
+                        torch.tensor(ob, dtype=torch.float32, device=agent.device).unsqueeze(0)
+                    ).item())
+                    for ob in obs_buf
+                ], dtype=np.float32)
+            rewards = np.array(rew_buf, dtype=np.float32)
+            if term:
+                next_value = 0.0
+            else:
+                with torch.no_grad():
+                    next_value = float(agent.critic(
+                        torch.tensor(n, dtype=torch.float32, device=agent.device).unsqueeze(0)
+                    ).item())
+            adv = np.zeros_like(rewards)
+            last_gae = 0.0
+            for step in reversed(range(len(rewards))):
+                next_val = next_value if step == len(rewards) - 1 else values[step + 1]
+                delta = rewards[step] + agent.gamma * next_val - values[step]
+                last_gae = delta + agent.gamma * agent.lam * last_gae
+                adv[step] = last_gae
+            ret = adv + values
             # update (toy single-batch)
             batch = (
                 np.array(obs_buf, dtype=np.float32),

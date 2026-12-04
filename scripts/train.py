@@ -49,7 +49,7 @@ def run_ppo(args):
     for t in range(T):
         a, logp = agent.select(o)
         n, r, term, trunc, info = env.step(a)
-        obs_buf.append(o); act_buf.append(a); rew_buf.append(r); logp_buf.append([logp])
+        obs_buf.append(o); act_buf.append(a); rew_buf.append(r); logp_buf.append(np.ravel(logp))
         o = n; ep_ret += r; ep_len += 1
         if term or trunc:
             # GAE-lambda returns (simple baseline v=0 for brevity)
